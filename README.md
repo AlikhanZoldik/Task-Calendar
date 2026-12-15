@@ -1,6 +1,10 @@
-\#Git Practice 
+\#Git Practice
 
 
 
 I'm starting to work with Git
+
+
+
+Hello everyone could you check my work
 
