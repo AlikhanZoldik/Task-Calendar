@@ -13,32 +13,37 @@ interface TaskModalProps {
 const CATEGORIES: {
   id: TaskCategory;
   label: string;
-  dot: string;
-  activeClass: string;
+  color: string;
+  softBg: string;
+  textColor: string;
 }[] = [
   {
     id: "work",
     label: "Работа",
-    dot: "bg-blue-600",
-    activeClass: "bg-blue-50 text-blue-800 border-blue-300",
+    color: "#2563EB",
+    softBg: "#EFF6FF",
+    textColor: "#1E3A8A",
   },
   {
     id: "study",
     label: "Учёба",
-    dot: "bg-sky-600",
-    activeClass: "bg-sky-50 text-sky-800 border-sky-300",
+    color: "#7C3AED",
+    softBg: "#F5F3FF",
+    textColor: "#4C1D95",
   },
   {
     id: "personal",
     label: "Личное",
-    dot: "bg-emerald-600",
-    activeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    color: "#059669",
+    softBg: "#ECFDF5",
+    textColor: "#064E3B",
   },
   {
     id: "urgent",
     label: "Важное",
-    dot: "bg-red-600",
-    activeClass: "bg-red-50 text-red-800 border-red-300",
+    color: "#E11D48",
+    softBg: "#FFF1F2",
+    textColor: "#881337",
   },
 ];
 
@@ -124,25 +129,28 @@ export function TaskModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#172033]/40 flex items-center justify-center p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-modal-title"
     >
       <div
-        className="bg-white border border-slate-200 rounded-xl shadow-lg w-full max-w-md overflow-hidden"
+        className="bg-[var(--surface)] border border-[var(--border)] rounded-[12px] shadow-sm w-full max-w-[460px] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 id="task-modal-title" className="text-base font-semibold text-slate-900">
+        <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between">
+          <h2
+            id="task-modal-title"
+            className="text-[18px] font-[650] text-[var(--text-primary)]"
+          >
             {task ? "Редактировать задачу" : "Новая задача"}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрыть окно"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -150,11 +158,11 @@ export function TaskModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs leading-relaxed"
+              className="p-3 rounded-[8px] bg-[#FEF2F2] border border-[#FECACA] text-[var(--danger)] text-[12px] leading-relaxed"
             >
               {error}
             </div>
@@ -163,7 +171,7 @@ export function TaskModal({
           <div>
             <label
               htmlFor="task-title"
-              className="block text-xs font-medium text-slate-700 mb-1"
+              className="block text-[14px] font-medium text-[var(--text-primary)] mb-2"
             >
               Название
             </label>
@@ -175,15 +183,15 @@ export function TaskModal({
               placeholder="Например: Подготовить отчёт по проекту"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition"
+              className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--focus-ring)]/50 transition"
             />
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-slate-700 mb-1.5">
+            <span className="block text-[14px] font-medium text-[var(--text-primary)] mb-2">
               Категория
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {CATEGORIES.map((cat) => {
                 const isSelected = category === cat.id;
                 return (
@@ -192,13 +200,25 @@ export function TaskModal({
                     type="button"
                     onClick={() => setCategory(cat.id)}
                     aria-pressed={isSelected}
-                    className={`h-8 flex items-center justify-center gap-1.5 px-2.5 rounded-lg border text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    style={
                       isSelected
-                        ? cat.activeClass
-                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                        ? {
+                            backgroundColor: cat.softBg,
+                            borderColor: cat.color,
+                            color: cat.textColor,
+                          }
+                        : undefined
+                    }
+                    className={`h-[40px] flex items-center justify-center gap-2 px-3 rounded-[8px] border text-[14px] font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                      isSelected
+                        ? ""
+                        : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:border-[var(--border-strong)]"
                     }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: cat.color }}
+                    />
                     <span>{cat.label}</span>
                   </button>
                 );
@@ -210,7 +230,7 @@ export function TaskModal({
             <div>
               <label
                 htmlFor="task-start"
-                className="block text-xs font-medium text-slate-700 mb-1"
+                className="block text-[14px] font-medium text-[var(--text-primary)] mb-2"
               >
                 Начало
               </label>
@@ -220,14 +240,14 @@ export function TaskModal({
                 required
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--focus-ring)]/50"
               />
             </div>
 
             <div>
               <label
                 htmlFor="task-end"
-                className="block text-xs font-medium text-slate-700 mb-1"
+                className="block text-[14px] font-medium text-[var(--text-primary)] mb-2"
               >
                 Окончание
               </label>
@@ -237,28 +257,31 @@ export function TaskModal({
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--focus-ring)]/50"
               />
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between flex-wrap gap-1.5">
-              <label htmlFor="task-remind" className="text-xs font-medium text-slate-700">
+          <div className="p-3 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label
+                htmlFor="task-remind"
+                className="text-[14px] font-medium text-[var(--text-primary)]"
+              >
                 Напоминание
               </label>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => applyReminderOffset(15)}
-                  className="px-2 py-0.5 text-xs font-medium bg-white border border-slate-200 rounded text-slate-600 hover:border-slate-300 hover:text-slate-900 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className="h-7 px-2 text-[12px] font-medium bg-[var(--surface)] border border-[var(--border)] rounded-[6px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
                   За 15 мин
                 </button>
                 <button
                   type="button"
                   onClick={() => applyReminderOffset(60)}
-                  className="px-2 py-0.5 text-xs font-medium bg-white border border-slate-200 rounded text-slate-600 hover:border-slate-300 hover:text-slate-900 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className="h-7 px-2 text-[12px] font-medium bg-[var(--surface)] border border-[var(--border)] rounded-[6px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
                   За 1 час
                 </button>
@@ -266,7 +289,7 @@ export function TaskModal({
                   <button
                     type="button"
                     onClick={() => setRemindAt("")}
-                    className="px-2 py-0.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="h-7 px-2 text-[12px] font-medium text-[var(--danger)] hover:bg-[#FEF2F2] rounded-[6px] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                   >
                     Сброс
                   </button>
@@ -278,14 +301,14 @@ export function TaskModal({
               type="datetime-local"
               value={remindAt}
               onChange={(e) => setRemindAt(e.target.value)}
-              className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+              className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--focus-ring)]/50"
             />
           </div>
 
           <div>
             <label
               htmlFor="task-description"
-              className="block text-xs font-medium text-slate-700 mb-1"
+              className="block text-[14px] font-medium text-[var(--text-primary)] mb-2"
             >
               Описание
             </label>
@@ -295,7 +318,7 @@ export function TaskModal({
               placeholder="Дополнительные детали..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+              className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--focus-ring)]/50"
             />
           </div>
 
@@ -305,13 +328,15 @@ export function TaskModal({
                 type="checkbox"
                 checked={isDone}
                 onChange={(e) => setIsDone(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="w-4 h-4 rounded border-[var(--border-strong)] accent-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               />
-              <span className="text-sm text-slate-700">Задача выполнена</span>
+              <span className="text-[14px] text-[var(--text-primary)]">
+                Задача выполнена
+              </span>
             </label>
           )}
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+          <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
             {task && onDelete ? (
               <button
                 type="button"
@@ -325,7 +350,7 @@ export function TaskModal({
                     );
                   }
                 }}
-                className="h-9 px-3 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="h-[40px] px-3 text-[14px] font-medium text-[var(--danger)] hover:bg-[#FEF2F2] rounded-[8px] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 Удалить
               </button>
@@ -337,14 +362,14 @@ export function TaskModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="h-[40px] px-4 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-muted)] border border-[var(--border)] rounded-[8px] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 Отмена
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="h-9 px-4 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
+                className="h-[40px] px-4 text-[14px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium rounded-[8px] transition disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[var(--focus-ring)]"
               >
                 {saving ? "Сохранение..." : "Сохранить"}
               </button>
