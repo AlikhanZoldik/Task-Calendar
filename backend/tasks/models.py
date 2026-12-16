@@ -7,7 +7,7 @@ class Task(models.Model):
         ("work", "Работа"),
         ("study", "Учёба"),
         ("personal", "Личное"),
-        ("urgent", "Важное"),
+        ("urgent", "Срочное"),
     ]
 
     user = models.ForeignKey(
