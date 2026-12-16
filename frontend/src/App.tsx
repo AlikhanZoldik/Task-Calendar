@@ -119,6 +119,95 @@ function formatTimeRange(startIso: string, endIso: string): string {
   return `${fmt(startIso)}–${fmt(endIso)}`;
 }
 
+type TaskOccurrence = { id: string; taskId: number; start: Date; end: Date };
+
+function taskOccurrences(task: Task, rangeStart: Date, rangeEnd: Date): TaskOccurrence[] {
+  const anchor = new Date(task.start_time);
+  const duration = new Date(task.end_time).getTime() - anchor.getTime();
+  if (duration <= 0 || anchor >= rangeEnd) return [];
+  if (!task.recurrence || task.recurrence === "none") {
+    const end = new Date(anchor.getTime() + duration);
+    return end > rangeStart
+      ? [{ id: String(task.id), taskId: task.id, start: anchor, end }]
+      : [];
+  }
+
+  let occurrence = new Date(anchor);
+  const dayNumber = (date: Date) =>
+    Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  const monthNumber = (date: Date) => date.getFullYear() * 12 + date.getMonth();
+  const monthlyDate = (offset: number) => {
+    const result = new Date(anchor);
+    result.setDate(1);
+    result.setMonth(anchor.getMonth() + offset);
+    const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+    result.setDate(Math.min(anchor.getDate(), lastDay));
+    return result;
+  };
+  const yearlyDate = (offset: number) => {
+    const year = anchor.getFullYear() + offset;
+    const lastDay = new Date(year, anchor.getMonth() + 1, 0).getDate();
+    return new Date(
+      year,
+      anchor.getMonth(),
+      Math.min(anchor.getDate(), lastDay),
+      anchor.getHours(),
+      anchor.getMinutes(),
+      anchor.getSeconds(),
+      anchor.getMilliseconds(),
+    );
+  };
+
+  if (task.recurrence === "daily") {
+    const days = Math.max(0, dayNumber(rangeStart) - dayNumber(anchor));
+    occurrence.setDate(occurrence.getDate() + days);
+    while (occurrence < rangeStart) occurrence.setDate(occurrence.getDate() + 1);
+  } else if (task.recurrence === "weekly") {
+    const weekday = task.recurrence_weekday ?? (anchor.getDay() + 6) % 7;
+    const targetDay = (weekday + 1) % 7;
+    occurrence.setDate(occurrence.getDate() + ((targetDay - occurrence.getDay() + 7) % 7));
+    const weeks = Math.max(0, Math.floor((dayNumber(rangeStart) - dayNumber(occurrence)) / 7));
+    occurrence.setDate(occurrence.getDate() + weeks * 7);
+    while (occurrence < rangeStart) occurrence.setDate(occurrence.getDate() + 7);
+  } else if (task.recurrence === "monthly") {
+    let offset = Math.max(0, monthNumber(rangeStart) - monthNumber(anchor));
+    occurrence = monthlyDate(offset);
+    while (occurrence < rangeStart) occurrence = monthlyDate(++offset);
+  } else if (task.recurrence === "yearly") {
+    let offset = Math.max(0, rangeStart.getFullYear() - anchor.getFullYear());
+    occurrence = yearlyDate(offset);
+    while (occurrence < rangeStart) occurrence = yearlyDate(++offset);
+  }
+
+  const occurrences: TaskOccurrence[] = [];
+  for (let count = 0; occurrence < rangeEnd && count < 90; count += 1) {
+    occurrences.push({
+      id: `${task.id}@${occurrence.getTime()}`,
+      taskId: task.id,
+      start: new Date(occurrence),
+      end: new Date(occurrence.getTime() + duration),
+    });
+    const next = new Date(occurrence);
+    if (task.recurrence === "daily") next.setDate(next.getDate() + 1);
+    else if (task.recurrence === "weekly") next.setDate(next.getDate() + 7);
+    else if (task.recurrence === "monthly") {
+      const offset = monthNumber(occurrence) - monthNumber(anchor) + 1;
+      occurrence = monthlyDate(offset);
+      continue;
+    } else if (task.recurrence === "yearly") {
+      const offset = occurrence.getFullYear() - anchor.getFullYear() + 1;
+      occurrence = yearlyDate(offset);
+      continue;
+    }
+    occurrence = next;
+  }
+  return occurrences;
+}
+
+function isOccurrenceDone(task: Task, start: Date): boolean {
+  return task.is_done || (task.completed_occurrences ?? []).includes(start.toISOString());
+}
+
 export default function App() {
   const calendarRef = useRef<FullCalendar | null>(null);
   const miniCalendarRef = useRef<FullCalendar | null>(null);
@@ -144,6 +233,13 @@ export default function App() {
       : "timeGridWeek"
   );
   const [periodTitle, setPeriodTitle] = useState("");
+  const [visibleRange, setVisibleRange] = useState(() => {
+    const now = new Date();
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1),
+      end: new Date(now.getFullYear(), now.getMonth() + 2, 1),
+    };
+  });
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -187,18 +283,31 @@ export default function App() {
   }, [tasks, activeFilter]);
 
   const todayTasks = useMemo(() => {
-    const todayStr = new Date().toDateString();
-    return filteredTasks
-      .filter((t) => new Date(t.start_time).toDateString() === todayStr)
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return filteredTasks.flatMap((task) =>
+      taskOccurrences(task, start, end).map((occurrence) => ({
+        ...task,
+        start_time: occurrence.start.toISOString(),
+        end_time: occurrence.end.toISOString(),
+      }))
+    )
       .sort(
         (a, b) =>
           new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
       );
   }, [filteredTasks]);
 
-  const completedCount = tasks.filter((t) => t.is_done).length;
-  const progressPercent = tasks.length
-    ? Math.round((completedCount / tasks.length) * 100)
+  const visibleTaskOccurrences = tasks.flatMap((task) =>
+    taskOccurrences(task, visibleRange.start, visibleRange.end).map((occurrence) => ({ task, occurrence }))
+  );
+  const completedCount = visibleTaskOccurrences.filter(({ task, occurrence }) =>
+    task.is_done || (task.completed_occurrences ?? []).includes(occurrence.start.toISOString())
+  ).length;
+  const progressPercent = visibleTaskOccurrences.length
+    ? Math.round((completedCount / visibleTaskOccurrences.length) * 100)
     : 0;
 
   if (!isAuthenticated) {
@@ -208,6 +317,7 @@ export default function App() {
   const handleDatesSet = (info: DatesSetArg) => {
     setCurrentView(info.view.type as CalendarViewMode);
     setPeriodTitle(formatPeriodHeading(info));
+    setVisibleRange({ start: info.start, end: info.end });
     const focus = info.view.type === "dayGridMonth" ? info.view.currentStart : info.start;
     miniCalendarRef.current?.getApi().gotoDate(focus);
   };
@@ -279,7 +389,8 @@ export default function App() {
   };
 
   const handleEventClick = (clickInfo: EventClickArg) => {
-    const found = tasks.find((t) => t.id === Number(clickInfo.event.id));
+    const taskId = Number(clickInfo.event.extendedProps.taskId ?? clickInfo.event.id);
+    const found = tasks.find((t) => t.id === taskId);
     if (found) {
       setSelectedDate(new Date(found.start_time));
       setSelectedTask(found);
@@ -289,7 +400,13 @@ export default function App() {
   };
 
   const handleEventMove = async (info: EventDropArg | EventResizeDoneArg) => {
-    const id = Number(info.event.id);
+    const id = Number(info.event.extendedProps.taskId ?? info.event.id);
+    const task = tasks.find((item) => item.id === id);
+    if (task && task.recurrence !== "none") {
+      info.revert();
+      setError("Изменить время всей повторяющейся серии можно в карточке задачи.");
+      return;
+    }
     if (!info.event.start) return;
     const end =
       info.event.end || new Date(info.event.start.getTime() + 3600000);
@@ -310,7 +427,17 @@ export default function App() {
   const handleToggleDone = async (task: Task) => {
     try {
       setError("");
-      await api.updateTask(task.id, { is_done: !task.is_done });
+      const original = tasks.find((item) => item.id === task.id) ?? task;
+      if (original.recurrence && original.recurrence !== "none") {
+        const occurrence = new Date(task.start_time).toISOString();
+        const completed = original.completed_occurrences ?? [];
+        const next = completed.includes(occurrence)
+          ? completed.filter((date) => date !== occurrence)
+          : [...completed, occurrence];
+        await api.updateTask(task.id, { completed_occurrences: next });
+      } else {
+        await api.updateTask(task.id, { is_done: !task.is_done });
+      }
       await loadTasks();
     } catch {
       setError("Не удалось обновить статус задачи.");
@@ -331,22 +458,27 @@ export default function App() {
     await loadTasks();
   };
 
-  const calendarEvents = filteredTasks.map((task) => {
+  const calendarEvents = filteredTasks.flatMap((task) => {
     const meta = CATEGORY_META[task.category];
-    return {
-      id: String(task.id),
+    return taskOccurrences(task, visibleRange.start, visibleRange.end).map((occurrence) => ({
+      id: occurrence.id,
       title: task.title,
-      start: task.start_time,
-      end: task.end_time,
-      backgroundColor: task.is_done ? "var(--event-done-bg)" : meta.bg,
+      start: occurrence.start,
+      end: occurrence.end,
+      backgroundColor: isOccurrenceDone(task, occurrence.start)
+        ? "var(--event-done-bg)"
+        : meta.bg,
       borderColor: "transparent",
-      textColor: task.is_done ? "var(--event-done-text)" : meta.text,
+      textColor: isOccurrenceDone(task, occurrence.start)
+        ? "var(--event-done-text)"
+        : meta.text,
       extendedProps: {
-        isDone: task.is_done,
-        stripeColor: task.is_done ? "#94A3B8" : meta.color,
+        taskId: task.id,
+        isDone: isOccurrenceDone(task, occurrence.start),
+        stripeColor: isOccurrenceDone(task, occurrence.start) ? "#94A3B8" : meta.color,
         hasReminder: Boolean(task.remind_at && !task.reminder_sent),
       },
-    };
+    }));
   });
 
   const renderEventContent = (eventInfo: EventContentArg) => {
@@ -516,7 +648,7 @@ export default function App() {
                   Прогресс
                 </h2>
                 <span className="text-[12px] text-[var(--text-secondary)] tabular-nums">
-                  {completedCount} из {tasks.length} ({progressPercent}%)
+                  {completedCount} из {visibleTaskOccurrences.length} ({progressPercent}%)
                 </span>
               </div>
               <div className="w-full h-1.5 bg-[var(--surface-muted)] border border-[var(--border)]/60 rounded-full overflow-hidden">
@@ -625,7 +757,7 @@ export default function App() {
                       >
                         <input
                           type="checkbox"
-                          checked={task.is_done}
+                          checked={isOccurrenceDone(task, new Date(task.start_time))}
                           onChange={() => handleToggleDone(task)}
                           aria-label={`Отметить задачу «${task.title}»`}
                           className="mt-1 w-4 h-4 rounded border-[var(--border-strong)] accent-[var(--primary)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
@@ -634,7 +766,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            setSelectedTask(task);
+                            setSelectedTask(tasks.find((item) => item.id === task.id) ?? task);
                             setSlotRange({
                               start: task.start_time,
                               end: task.end_time,
@@ -645,7 +777,7 @@ export default function App() {
                         >
                           <div
                             className={`text-[14px] font-medium leading-snug truncate ${
-                              task.is_done
+                              isOccurrenceDone(task, new Date(task.start_time))
                                 ? "line-through text-[var(--text-muted)]"
                                 : "text-[var(--text-primary)]"
                             }`}

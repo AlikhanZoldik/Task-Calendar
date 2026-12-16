@@ -29,6 +29,9 @@ class TaskSerializer(serializers.ModelSerializer):
             "start_time",
             "end_time",
             "category",
+            "recurrence",
+            "recurrence_weekday",
+            "completed_occurrences",
             "is_done",
             "remind_at",
             "reminder_sent",
@@ -40,6 +43,16 @@ class TaskSerializer(serializers.ModelSerializer):
         end = attrs.get("end_time", getattr(self.instance, "end_time", None))
         if start and end and end < start:
             raise serializers.ValidationError("Время окончания не может быть раньше начала.")
+        recurrence = attrs.get("recurrence", getattr(self.instance, "recurrence", "none"))
+        if recurrence == "weekly":
+            weekday = attrs.get(
+                "recurrence_weekday",
+                getattr(self.instance, "recurrence_weekday", None),
+            )
+            if weekday is None and start:
+                attrs["recurrence_weekday"] = timezone.localtime(start).weekday()
+        else:
+            attrs["recurrence_weekday"] = None
         return attrs
 
     def update(self, instance, validated_data):

@@ -3,6 +3,22 @@ from django.db import models
 
 
 class Task(models.Model):
+    RECURRENCE_CHOICES = [
+        ("none", "Не повторять"),
+        ("daily", "Каждый день"),
+        ("weekly", "Каждую неделю"),
+        ("monthly", "Каждый месяц"),
+        ("yearly", "Каждый год"),
+    ]
+    WEEKDAY_CHOICES = [
+        (0, "Понедельник"),
+        (1, "Вторник"),
+        (2, "Среда"),
+        (3, "Четверг"),
+        (4, "Пятница"),
+        (5, "Суббота"),
+        (6, "Воскресенье"),
+    ]
     CATEGORY_CHOICES = [
         ("work", "Работа"),
         ("study", "Учёба"),
@@ -20,6 +36,11 @@ class Task(models.Model):
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="work")
+    recurrence = models.CharField(max_length=10, choices=RECURRENCE_CHOICES, default="none")
+    recurrence_weekday = models.PositiveSmallIntegerField(
+        choices=WEEKDAY_CHOICES, null=True, blank=True
+    )
+    completed_occurrences = models.JSONField(default=list, blank=True)
     is_done = models.BooleanField(default=False)
     remind_at = models.DateTimeField(null=True, blank=True)
     reminder_sent = models.BooleanField(default=False)

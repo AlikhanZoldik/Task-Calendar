@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Task, TaskCategory, TaskPayload } from "../types";
+import type { Task, TaskCategory, TaskPayload, TaskRecurrence } from "../types";
 
 interface TaskModalProps {
   task?: Task | null;
@@ -71,6 +71,13 @@ export function TaskModal({
     toLocalInput(task ? task.end_time : defaultEnd)
   );
   const [category, setCategory] = useState<TaskCategory>(task?.category || "work");
+  const [recurrence, setRecurrence] = useState<TaskRecurrence>(task?.recurrence || "none");
+  const [recurrenceWeekday, setRecurrenceWeekday] = useState(() =>
+    task?.recurrence_weekday ?? (new Date(task?.start_time || defaultStart).getDay() + 6) % 7
+  );
+  const [weekdayManuallySelected, setWeekdayManuallySelected] = useState(
+    task?.recurrence === "weekly"
+  );
   const [remindAt, setRemindAt] = useState(toLocalInput(task?.remind_at || null));
   const [isDone, setIsDone] = useState(task?.is_done || false);
   const [saving, setSaving] = useState(false);
@@ -114,6 +121,8 @@ export function TaskModal({
           start_time: new Date(startTime).toISOString(),
           end_time: new Date(endTime).toISOString(),
           category,
+          recurrence,
+          recurrence_weekday: recurrence === "weekly" ? recurrenceWeekday : null,
           is_done: isDone,
           remind_at: remindAt ? new Date(remindAt).toISOString() : null,
         },
@@ -228,6 +237,55 @@ export function TaskModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
+              <label htmlFor="task-recurrence" className="block text-[14px] font-medium text-[var(--text-primary)] mb-2">
+                Повторять
+              </label>
+              <select
+                id="task-recurrence"
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value as TaskRecurrence)}
+                className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--focus-ring)]/50"
+              >
+                <option value="none">Не повторять</option>
+                <option value="daily">Каждый день</option>
+                <option value="weekly">Каждую неделю</option>
+                <option value="monthly">Каждый месяц</option>
+                <option value="yearly">Каждый год</option>
+              </select>
+            </div>
+            {recurrence === "weekly" && (
+              <div>
+                <label htmlFor="task-weekday" className="block text-[14px] font-medium text-[var(--text-primary)] mb-2">
+                  День недели
+                </label>
+                <select
+                  id="task-weekday"
+                  value={recurrenceWeekday}
+                  onChange={(e) => {
+                    setRecurrenceWeekday(Number(e.target.value));
+                    setWeekdayManuallySelected(true);
+                  }}
+                  className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--focus-ring)]/50"
+                >
+                  <option value={0}>Понедельник</option>
+                  <option value={1}>Вторник</option>
+                  <option value={2}>Среда</option>
+                  <option value={3}>Четверг</option>
+                  <option value={4}>Пятница</option>
+                  <option value={5}>Суббота</option>
+                  <option value={6}>Воскресенье</option>
+                </select>
+              </div>
+            )}
+            {recurrence !== "none" && (
+              <p className="sm:col-span-2 text-[12px] text-[var(--text-secondary)]">
+                Повтор применяется ко всей серии; дата окончания не задана.
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
               <label
                 htmlFor="task-start"
                 className="block text-[14px] font-medium text-[var(--text-primary)] mb-2"
@@ -239,7 +297,12 @@ export function TaskModal({
                 type="datetime-local"
                 required
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
+                onChange={(e) => {
+                  setStartTime(e.target.value);
+                  if (!weekdayManuallySelected) {
+                    setRecurrenceWeekday((new Date(e.target.value).getDay() + 6) % 7);
+                  }
+                }}
                 className="w-full h-[44px] px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px] text-[14px] text-[var(--text-primary)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--focus-ring)]/50"
               />
             </div>
@@ -331,7 +394,7 @@ export function TaskModal({
                 className="w-4 h-4 rounded border-[var(--border-strong)] accent-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               />
               <span className="text-[14px] text-[var(--text-primary)]">
-                Задача выполнена
+                {recurrence === "none" ? "Задача выполнена" : "Завершить всю серию"}
               </span>
             </label>
           )}
