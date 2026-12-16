@@ -1,5 +1,4 @@
 import type { Task, TaskPayload } from "./types";
-
 const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 export function getAccessToken(): string | null {
