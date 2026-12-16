@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Task, TaskCategory, TaskPayload } from "../types";
 
 interface TaskModalProps {
@@ -9,6 +9,38 @@ interface TaskModalProps {
   onDelete?: (id: number) => Promise<void>;
   onClose: () => void;
 }
+
+const CATEGORIES: {
+  id: TaskCategory;
+  label: string;
+  dot: string;
+  activeClass: string;
+}[] = [
+  {
+    id: "work",
+    label: "Работа",
+    dot: "bg-blue-600",
+    activeClass: "bg-blue-50 text-blue-800 border-blue-300",
+  },
+  {
+    id: "study",
+    label: "Учёба",
+    dot: "bg-sky-600",
+    activeClass: "bg-sky-50 text-sky-800 border-sky-300",
+  },
+  {
+    id: "personal",
+    label: "Личное",
+    dot: "bg-emerald-600",
+    activeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
+  },
+  {
+    id: "urgent",
+    label: "Важное",
+    dot: "bg-red-600",
+    activeClass: "bg-red-50 text-red-800 border-red-300",
+  },
+];
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
@@ -37,12 +69,38 @@ export function TaskModal({
   const [remindAt, setRemindAt] = useState(toLocalInput(task?.remind_at || null));
   const [isDone, setIsDone] = useState(task?.is_done || false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const applyReminderOffset = (minutesBefore: number) => {
+    if (!startTime) return;
+    const startMs = new Date(startTime).getTime();
+    const remindDate = new Date(startMs - minutesBefore * 60000);
+    setRemindAt(toLocalInput(remindDate.toISOString()));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !startTime || !endTime || new Date(endTime) <= new Date(startTime)) return;
-    setSaving(true);
+    setError("");
 
+    if (!title.trim()) {
+      setError("Укажите название задачи.");
+      return;
+    }
+
+    if (new Date(endTime) < new Date(startTime)) {
+      setError("Время окончания не может быть раньше начала.");
+      return;
+    }
+
+    setSaving(true);
     try {
       await onSave(
         {
@@ -57,134 +115,217 @@ export function TaskModal({
         task?.id
       );
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось сохранить задачу");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-slate-800">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="task-modal-title"
+    >
+      <div
+        className="bg-white border border-slate-200 rounded-xl shadow-lg w-full max-w-md overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 id="task-modal-title" className="text-base font-semibold text-slate-900">
             {task ? "Редактировать задачу" : "Новая задача"}
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-xl font-bold"
+            aria-label="Закрыть окно"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            ×
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs leading-relaxed"
+            >
+              {error}
+            </div>
+          )}
+
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label
+              htmlFor="task-title"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
               Название
             </label>
             <input
+              id="task-title"
               type="text"
               required
-              placeholder="Например: Сдать лабораторную работу"
+              autoFocus
+              placeholder="Например: Подготовить отчёт по проекту"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition"
             />
+          </div>
+
+          <div>
+            <span className="block text-xs font-medium text-slate-700 mb-1.5">
+              Категория
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {CATEGORIES.map((cat) => {
+                const isSelected = category === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.id)}
+                    aria-pressed={isSelected}
+                    className={`h-8 flex items-center justify-center gap-1.5 px-2.5 rounded-lg border text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                      isSelected
+                        ? cat.activeClass
+                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="task-start"
+                className="block text-xs font-medium text-slate-700 mb-1"
+              >
                 Начало
               </label>
               <input
+                id="task-start"
                 type="datetime-local"
                 required
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="task-end"
+                className="block text-xs font-medium text-slate-700 mb-1"
+              >
                 Окончание
               </label>
               <input
+                id="task-end"
                 type="datetime-local"
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Категория
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-1.5">
+              <label htmlFor="task-remind" className="text-xs font-medium text-slate-700">
+                Напоминание
               </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as TaskCategory)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-              >
-                <option value="work">Работа</option>
-                <option value="study">Учёба</option>
-                <option value="personal">Личное</option>
-                <option value="urgent">Важное</option>
-              </select>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => applyReminderOffset(15)}
+                  className="px-2 py-0.5 text-xs font-medium bg-white border border-slate-200 rounded text-slate-600 hover:border-slate-300 hover:text-slate-900 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  За 15 мин
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyReminderOffset(60)}
+                  className="px-2 py-0.5 text-xs font-medium bg-white border border-slate-200 rounded text-slate-600 hover:border-slate-300 hover:text-slate-900 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  За 1 час
+                </button>
+                {remindAt && (
+                  <button
+                    type="button"
+                    onClick={() => setRemindAt("")}
+                    className="px-2 py-0.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  >
+                    Сброс
+                  </button>
+                )}
+              </div>
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Напоминание (Celery)
-              </label>
-              <input
-                type="datetime-local"
-                value={remindAt}
-                onChange={(e) => setRemindAt(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              />
-            </div>
+            <input
+              id="task-remind"
+              type="datetime-local"
+              value={remindAt}
+              onChange={(e) => setRemindAt(e.target.value)}
+              className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+            />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label
+              htmlFor="task-description"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
               Описание
             </label>
             <textarea
-              rows={3}
+              id="task-description"
+              rows={2}
+              placeholder="Дополнительные детали..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
             />
           </div>
 
           {task && (
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex items-center gap-2.5 py-1 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={isDone}
                 onChange={(e) => setIsDone(e.target.checked)}
-                className="w-4 h-4 accent-blue-600"
+                className="w-4 h-4 rounded border-slate-300 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
-              <span className="text-sm font-medium text-slate-700">
-                Задача выполнена
-              </span>
+              <span className="text-sm text-slate-700">Задача выполнена</span>
             </label>
           )}
 
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex items-center justify-between pt-3 border-t border-slate-200">
             {task && onDelete ? (
               <button
                 type="button"
                 onClick={async () => {
-                  await onDelete(task.id);
-                  onClose();
+                  try {
+                    await onDelete(task.id);
+                    onClose();
+                  } catch (err) {
+                    setError(
+                      err instanceof Error ? err.message : "Не удалось удалить задачу"
+                    );
+                  }
                 }}
-                className="px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg"
+                className="h-9 px-3 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 Удалить
               </button>
@@ -192,18 +333,18 @@ export function TaskModal({
               <div />
             )}
 
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg"
+                className="h-9 px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 Отмена
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg disabled:opacity-50"
+                className="h-9 px-4 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
               >
                 {saving ? "Сохранение..." : "Сохранить"}
               </button>
