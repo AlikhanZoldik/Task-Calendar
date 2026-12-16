@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Task, TaskCategory, TaskPayload } from "../types";
+import type { Task, TaskCategory, TaskPayload } from "../types";
 
 interface TaskModalProps {
   task?: Task | null;
@@ -40,7 +40,7 @@ export function TaskModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !startTime || !endTime || new Date(endTime) <= new Date(startTime)) return;
     setSaving(true);
 
     try {

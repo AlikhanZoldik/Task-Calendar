@@ -1,6 +1,6 @@
-import { Task, TaskPayload } from "./types";
+import type { Task, TaskPayload } from "./types";
 
-const API_URL = "http://localhost:8000/api";
+const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 export function getAccessToken(): string | null {
   return localStorage.getItem("access_token");
@@ -60,7 +60,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || JSON.stringify(errData) || "Ошибка запроса");
+    const message = errData.detail || Object.values(errData).flat().join(" ");
+    throw new Error(message || "Ошибка запроса");
   }
 
   if (res.status === 204) return undefined as T;

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import interactionPlugin, { EventResizeDoneArg } from "@fullcalendar/interaction";
-import { DateSelectArg, EventClickArg, EventDropArg } from "@fullcalendar/core";
+import interactionPlugin from "@fullcalendar/interaction";
+import type { DateSelectArg, EventClickArg, EventDropArg } from "@fullcalendar/core";
+import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import ruLocale from "@fullcalendar/core/locales/ru";
 import { api, clearTokens, getAccessToken } from "./api";
-import { Task, TaskCategory, TaskPayload } from "./types";
+import type { Task, TaskCategory, TaskPayload } from "./types";
 import { AuthForm } from "./components/AuthForm";
 import { TaskModal } from "./components/TaskModal";
 
@@ -67,11 +68,15 @@ export default function App() {
     if (!info.event.start) return;
     const end = info.event.end || new Date(info.event.start.getTime() + 3600000);
 
-    await api.updateTask(id, {
-      start_time: info.event.start.toISOString(),
-      end_time: end.toISOString(),
-    });
-    await loadTasks();
+    try {
+      await api.updateTask(id, {
+        start_time: info.event.start.toISOString(),
+        end_time: end.toISOString(),
+      });
+      await loadTasks();
+    } catch {
+      info.revert();
+    }
   };
 
   const handleSaveTask = async (payload: TaskPayload, id?: number) => {
